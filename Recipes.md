@@ -15,7 +15,8 @@ Two rules underpin all of them:
 ## Blocking notification
 
 A message the user has to acknowledge, with a hard time limit so an unattended machine does
-not sit on it forever. Exit code 0 means acknowledged, 1 means it timed out.
+not sit on it forever. Closing the window with the X also exits 0, so check for
+`Result: button1` to know the button was pressed.
 
 ```powershell
 $dialogArgs = @(
@@ -25,11 +26,11 @@ $dialogArgs = @(
     "--button1", "I understand",
     "--timeout", "3600"
 )
-$proc = Start-Process dialog -ArgumentList $dialogArgs -PassThru -Wait
-if ($proc.ExitCode -eq 0) {
+$output = & dialog @dialogArgs
+if ($output -contains "Result: button1") {
     Write-Host "User acknowledged"
 } else {
-    Write-Host "Notice timed out unacknowledged"
+    Write-Host "Notice not acknowledged"
 }
 ```
 
@@ -125,13 +126,12 @@ why.
 
 ## Locked window the user cannot dismiss
 
-The swiftDialog "locked provisioning dialog" pattern. The three flags together disable the
-button, refuse the title-bar close and Alt+F4, and swallow Esc/Enter, while `--quitkey`
-leaves the operator one deliberate way out.
+The swiftDialog "locked provisioning dialog" pattern. In a `--window` dialog
+`--button1disabled` disables the button and refuses the title-bar close and Alt+F4, Esc and
+Enter close nothing, and `--quitkey` leaves the operator one deliberate way out.
 
 ```powershell
-$commandFile = Join-Path $env:ProgramData "ManagedNotifications\work\provision.txt"
-New-Item -ItemType Directory -Path (Split-Path $commandFile) -Force | Out-Null
+$commandFile = Join-Path $env:TEMP "provision-$PID.txt"
 Remove-Item $commandFile -Force -ErrorAction SilentlyContinue
 
 $proc = Start-Process dialog -PassThru -ArgumentList @(
@@ -162,11 +162,14 @@ Use `--kiosk` instead of `--window` when the dialog must also cover the desktop 
 be closed at all — but note that in kiosk mode the only exits are a `quit` command and a
 timeout, so always give the script a failure path that sends `quit`.
 
+**Caution:** in the current build `quit`, the button and `--timeout` do not close a `--kiosk` dialog, so end the `dialog` process to clear it.
+
+**Caution:** in the current build `--button1disabled`, `--quitkey` and `--hidedefaultkeyboardaction` only take effect on `--window` dialogs, not with `--fullscreen` or `--kiosk`.
+
 ## Fullscreen deployment screen
 
 ```powershell
-$commandFile = Join-Path $env:ProgramData "ManagedNotifications\work\deploy.txt"
-New-Item -ItemType Directory -Path (Split-Path $commandFile) -Force | Out-Null
+$commandFile = Join-Path $env:TEMP "deploy-$PID.txt"
 
 Start-Process dialog -ArgumentList @(
     "--fullscreen", "--progress",
@@ -220,15 +223,14 @@ session a run landed in.
 ## Reading the outcome
 
 ```powershell
-$proc = Start-Process dialog -Wait -PassThru -ArgumentList @(
-    "--window", "--title", "Proceed?", "--message", "Install now?", "--button1", "Install", "--timeout", "60"
-)
-switch ($proc.ExitCode) {
-    0 { "User pressed the button" }
-    1 { "Timed out, quit key, or an error" }
+$output = & dialog --window --title "Proceed?" --message "Install now?" --button1 "Install" --timeout 60
+switch ($LASTEXITCODE) {
+    0  { if ($output -contains "Result: button1") { "User pressed the button" } else { "Window closed without pressing it" } }
+    1  { "Timed out, quit key, or an error" }
+    30 { "Authorisation key missing or wrong" }
 }
 ```
 
-Exit code 1 covers several distinct outcomes. If you need to tell them apart, capture
-stdout and look for the `Result:` line — `timeout`, `quit`, or an error message on stderr.
+Exit code 1 covers several distinct outcomes. If you need to tell them apart, look at the
+captured `Result:` line — `timeout`, `quit`, or an error message on stderr.
 Do not assume the stream is clean; the current build emits diagnostic lines alongside it.

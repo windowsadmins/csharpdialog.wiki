@@ -16,9 +16,9 @@ or `--commandfile`; otherwise it prints a menu to stdout and blocks on `Console.
 A swiftDialog line transliterated verbatim will hang a non-interactive script. Add
 `--window`.
 
-**Exit codes are 0 or 1 only.** swiftDialog's 2 (button2), 4 (timeout), 10 (quit key) and
-20 (`--infobutton`) do not exist. Button pressed is 0; timeout, quit key and error are all
-1. Any workflow that branches on 2 or 4 needs restructuring.
+**Exit codes are 0, 1 and 30.** swiftDialog's 2 (button2), 4 (timeout), 10 (quit key) and
+20 (`--infobutton`) do not exist. Button pressed is 0, as is closing an unlocked window;
+timeout, quit key and error are all 1; 30 means key authorisation is required. Any workflow that branches on 2 or 4 needs restructuring.
 
 **Only one button is ever displayed.** `--button2` is parsed and stored but the window has
 a single button control. Two-way decisions have to be built another way.
@@ -35,6 +35,7 @@ a single button control. Two-way decisions have to be built another way.
 | `--button1disabled` | `--button1disabled` | Also engages a close lock: title-bar X and Alt+F4 are refused while disabled |
 | `--quitkey` | `--quitkey` | <kbd>Ctrl</kbd>+char instead of <kbd>Cmd</kbd>+char. Only the first character is used; letters and digits only |
 | `--hidedefaultkeyboardaction` | `--hidedefaultkeyboardaction` | Swallows Esc, Enter and Alt+F4 |
+| `--key` | `--key` | Same idea, checked against a policy hash. `DIALOG_AUTH_KEY` also supplies it. See [Authorisation key](Configuration#authorisation-key) |
 | `--timeout` | `--timeout` | Seconds. Closes the window; exit code is 1, not swiftDialog's 4 |
 | `--width` / `--height` | `--width` / `--height` | Pixels. No percentage form |
 | `--commandfile` | `--commandfile` | Same idea, mostly the same verbs |
@@ -126,15 +127,17 @@ dialog --title "Setting up this computer" `
        --button1disabled `
        --hidedefaultkeyboardaction `
        --fullscreen `
-       --commandfile "C:\ProgramData\ManagedNotifications\work\dialog.txt"
+       --commandfile "$env:TEMP\dialog.txt"
 ```
 
 ```powershell
-Add-Content "C:\ProgramData\ManagedNotifications\work\dialog.txt" "progresstext: Starting..." -Encoding UTF8
+Add-Content "$env:TEMP\dialog.txt" "progresstext: Starting..." -Encoding UTF8
 ```
 
-`--hidedefaultkeyboardaction` is added because on Windows, Alt+F4 and Esc are live
-dismissal paths that a disabled button alone does not cover.
+`--hidedefaultkeyboardaction` swallows Esc, Enter and Alt+F4. In a `--window` dialog
+`--button1disabled` already refuses the title-bar X and Alt+F4.
+
+**Caution:** in the current build `--button1disabled`, `--quitkey` and `--hidedefaultkeyboardaction` only take effect on `--window` dialogs, not with `--fullscreen` or `--kiosk`.
 
 ## What to expect next
 

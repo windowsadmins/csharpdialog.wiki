@@ -10,6 +10,9 @@ happening and how far along it is, without shipping a bespoke GUI with every scr
 The shipped executable is named `dialog.exe`, which keeps script bodies close to the
 swiftDialog originals.
 
+The package also installs **Managed Notifications Dialog**, an admin app for showing test
+dialogs and reading the log; see [Installation](Installation#managed-notifications-dialog).
+
 A running dialog can show a title, a message, a scrolling list of items each with its own
 status indicator, a progress bar with a progress caption, and one button. A controlling
 script appends lines like `progress: 60` or

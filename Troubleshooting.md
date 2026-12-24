@@ -137,22 +137,30 @@ path in the third field of `--listitem`.
 
 ### The user closed a window that was supposed to be locked
 
-**Cause.** `--button1disabled` alone leaves Esc, Enter and Alt+F4 live.
+**Cause.** The lock was not engaged: `--button1disabled` was not passed, a
+`button1: enable` command released it, or the dialog used `--fullscreen` or `--kiosk`, where
+the lock does not take effect.
 
-**Fix.** Combine all three: `--button1disabled --hidedefaultkeyboardaction --quitkey 0`.
+**Fix.** Use `--window --button1disabled`, which refuses the title-bar X and Alt+F4, and add
+`--quitkey 0` for an operator escape.
 Use `--kiosk` when it must also be undismissable and cover the screen. Remember kiosk mode
 cancels *every* close, so the controlling script must always have a path that writes
 `quit`, including its error path.
+
+**Caution:** in the current build `quit`, the button and `--timeout` do not close a `--kiosk` dialog, so end the `dialog` process to clear it.
+
+**Caution:** in the current build `--button1disabled`, `--quitkey` and `--hidedefaultkeyboardaction` only take effect on `--window` dialogs, not with `--fullscreen` or `--kiosk`.
 
 ### A kiosk dialog is stuck on screen
 
 **Cause.** The controlling script died before writing `quit`, and kiosk mode cancels close
 attempts.
 
-**Fix.** Write `quit` into the command file from another shell, or end the process:
+**Fix.** In the current build only ending the process clears a kiosk dialog. The `quit` command
+below is for other dialogs; use the path the script passed to `--commandfile`.
 
 ```powershell
-Add-Content "C:\ProgramData\ManagedNotifications\work\deploy.txt" "quit" -Encoding UTF8
+Add-Content "$env:TEMP\deploy.txt" "quit" -Encoding UTF8
 ```
 
 ```powershell
@@ -175,7 +183,7 @@ builds the DWM call fails silently.
 |---|---|
 | Monitoring never started — not a first-run scenario, no log found, or no client process | The log carries the specific reason; stdout carries "Could not start Cimian monitoring" |
 | No manifests cached, so the placeholder three-item list appeared | `Get-ChildItem "$env:ProgramData\ManagedInstalls\manifests\*.yaml"` |
-| The client's log wording no longer matches the monitor's patterns | `Get-Content "$env:ProgramData\ManagedInstalls\reports\run.log" -Tail 40 -Wait` and compare against the [recognised patterns](Cimian-Integration#log-patterns-the-monitor-recognises) |
+| The monitor's patterns do not match the current Cimian log wording | `Get-Content "$env:ProgramData\ManagedInstalls\reports\run.log" -Tail 40 -Wait` and compare against the [recognised patterns](Cimian-Integration#log-patterns-the-monitor-recognises) |
 
 **Fix.** For anything you need to be reliable, drive the list from your own script instead
 of `--cimian`. The pattern is in
@@ -183,11 +191,18 @@ of `--cimian`. The pattern is in
 
 ### The exit code is 1 and I expected 2
 
-**Cause.** csharpDialog only ever returns 0 or 1. There is no exit code 2, and no second
+**Cause.** csharpDialog only returns 0, 1 or 30 (key authorisation required). There is no exit code 2, and no second
 button is rendered to produce one.
 
 **Fix.** Distinguish outcomes from the `Result:` line on stdout (`ok`, `button1`,
 `timeout`, `quit`), or restructure so a single button plus a timeout is enough.
+
+### No window and exit code 30
+
+**Cause.** Policy sets `AuthorisationKey` and the caller supplied no key or the wrong one.
+
+**Fix.** Set `DIALOG_AUTH_KEY` for the calling process, or pass `--key`. See
+[Authorisation key](Configuration#authorisation-key).
 
 ### Windows SmartScreen or an application-control policy blocks it
 
@@ -211,7 +226,6 @@ path.
 $out = "$env:TEMP\csharpdialog-diag"
 New-Item -ItemType Directory -Path $out -Force | Out-Null
 Copy-Item "$env:ProgramData\ManagedNotifications\logs\csharpdialog.log*" $out -ErrorAction SilentlyContinue
-Get-ItemProperty "HKLM:\Software\csharpDialog" | Out-File "$out\install.txt"
 (Get-Item "C:\Program Files\csharpDialog\dialog.exe").VersionInfo | Out-File "$out\version.txt"
 ```
 

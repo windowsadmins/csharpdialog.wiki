@@ -7,8 +7,10 @@
 | `csharpDialog.Core` | library | Configuration model, argument parser, command parser, command-file watcher, the `IDialogService` contract, the console front end, and the Cimian/first-run/icon services |
 | `csharpDialog.WPF` | `csharpDialog.WPF.exe` (WinExe) | The WPF windows and `WpfDialogService`, the front end the CLI actually drives. Also runnable on its own |
 | `csharpDialog.CLI` | `dialog.exe` (Exe, `AssemblyName` = `dialog`) | The shipped entry point |
+| `CsharpDialog.App` | `Managed Notifications Dialog.exe` (WinUI 3) | The admin app with Prefs, Run and Logs tabs; it runs `dialog.exe` for test dialogs |
 
-All three target `net10.0-windows` with `UseWPF`. The CLI references the WPF project
+`Core` targets plain `net10.0` without WPF, `WPF` and `CLI` target `net10.0-windows` with
+`UseWPF`, and `App` targets `net10.0-windows10.0.19041.0` with WinUI. The CLI references the WPF project
 directly for packaging, but loads the WPF service **by reflection** at runtime
 (`Assembly.LoadFrom` on `csharpDialog.WPF.dll`, then `Activator.CreateInstance` on
 `csharpDialog.WPF.Services.WpfDialogService`), falling back to the console front end if
@@ -36,6 +38,9 @@ flowchart TD
     L --> M
     M --> N["Stop monitor, mark first-run done,<br/>print Result/Timestamp, exit 0 or 1"]
 ```
+
+Before any of this, `Main` checks the [authorisation key](Configuration#authorisation-key)
+and exits 30 without a window if policy requires one and it is missing or wrong.
 
 The STA requirement is handled in `Main`: on Windows the whole run is marshalled onto a
 dedicated STA thread before anything WPF-related is touched.
@@ -129,8 +134,9 @@ When `--cimian` is present a `CimianMonitor` runs alongside the dialog:
 
 1. Refuses to start unless first-run detection says this is a first-run scenario.
 2. Resolves a log to tail — `reports\run.log`, else the newest
-   `logs\<date>\<time>\run.log`.
-3. Ensures `managedsoftwareupdate` is running, starting it if not.
+   `logs\<date>\<time>\run.log`, which current Cimian builds do not write.
+3. Attaches to a running `managedsoftwareupdate`. It tries to start one if none is running,
+   but cannot currently do so.
 4. Scans every cached manifest for `managed_installs:` entries with a simple line scan (no
    YAML dependency) and adds one `pending` list row per unique name. With no manifests it
    falls back to a three-item placeholder list.
@@ -138,15 +144,15 @@ When `--cimian` is present a `CimianMonitor` runs alongside the dialog:
    installation progress with a percentage, installation complete, and installation
    error — translating each into a `listitem` update.
 
-The regexes are exact-phrase matchers. If the client's log wording differs, the monitor
-tails happily and updates nothing.
+The regexes are exact-phrase matchers. They do not match the current Cimian log wording, so
+rows will not reach success or error.
 
 ## Where state lives
 
 Everything durable is listed in [Configuration](Configuration). In summary: a rolling
 diagnostic log under `%ProgramData%\ManagedNotifications\logs\`, an optional icon cache
 under `%ProgramData%\csharpDialog\IconCache\`, the caller's command file wherever the caller
-put it, and first-run completion markers in the registry. No dialog state survives the
+put it, and the `first_run_completed` marker file. No dialog state survives the
 process.
 
 ## Unfinished layers

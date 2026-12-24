@@ -26,8 +26,9 @@ logon script. The recipe is in [Recipes](Recipes#calling-from-a-system-context).
 
 ### Can I get exit code 2 for a second button, like swiftDialog?
 
-No. The window has one button control, and the exit code is 0 when the button was pressed
-and 1 for a timeout, the quit key, or an error. If you need to tell those apart, parse the
+No. The window has one button control. The exit code is 0 when the button was pressed or an
+unlocked window was closed, 1 for a timeout, the quit key or an error, and 30 when key
+authorisation is required. If you need to tell those apart, parse the
 `Result:` line from stdout — it carries `ok`, `button1`, `timeout` or `quit`.
 
 ### Does `--message` support markdown?
@@ -87,17 +88,21 @@ script instead. See [Configuration](Configuration#the-json-configuration-model).
 
 There isn't one. `--commandfile` requires an explicit path and the dialog creates the file
 and its parent directories if they are missing. Pick a path your script controls — a
-per-PID file under `%TEMP%`, or a working directory under `%ProgramData%` for a
-system-managed flow — and delete it before each launch, never during.
+per-PID file under `%TEMP%`, or, for a script that runs elevated, a working directory under
+`%ProgramData%` — and delete it before each launch, never during.
 
 ### How do I make a window the user genuinely cannot dismiss?
 
-Combine `--button1disabled --hidedefaultkeyboardaction --quitkey 0`. The first disables the
-button and refuses the title-bar X and Alt+F4; the second swallows Esc and Enter; the third
-leaves an operator one deliberate <kbd>Ctrl</kbd>+<kbd>0</kbd> escape. Use `--kiosk` when it
+Use `--window --button1disabled --quitkey 0`. The first flag opens a window, the second
+disables the button and refuses the title-bar X and Alt+F4 (Esc and Enter close nothing), and
+the third leaves an operator one deliberate <kbd>Ctrl</kbd>+<kbd>0</kbd> escape. Use `--kiosk` when it
 must also cover the screen with no escape at all — but then the only exits are a `quit`
 command and a timeout, so always give the script a `finally` that writes `quit`, and always
 pass a `--timeout` as a backstop.
+
+**Caution:** in the current build `quit`, the button and `--timeout` do not close a `--kiosk` dialog, so end the `dialog` process to clear it.
+
+**Caution:** in the current build `--button1disabled`, `--quitkey` and `--hidedefaultkeyboardaction` only take effect on `--window` dialogs, not with `--fullscreen` or `--kiosk`.
 
 ### Are the GitHub releases signed?
 

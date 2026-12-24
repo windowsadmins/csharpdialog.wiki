@@ -13,7 +13,7 @@ integration is brittle.
 | Flag | What it does |
 |---|---|
 | `--cimian` (alias `--cimianmonitor`) | Starts the log monitor next to the dialog |
-| `--firstrun` | A preset: topmost on, progress bar on, list on. Marks first-run complete in the registry when the dialog closes |
+| `--firstrun` | A preset: topmost on, progress bar on, list on. Writes the `first_run_completed` marker file when the dialog closes |
 | `--autolaunch` | Runs first-run detection and exits 0 without showing anything if this is not a first-run scenario |
 
 `--autolaunch` has two behaviours depending on how it is passed:
@@ -26,6 +26,8 @@ integration is brittle.
 - **Alongside other flags** it only adds the first-run gate, then overrides title, message,
   progress, list and topmost with the first-run preset and enables Cimian monitoring.
 
+**Caution:** in the current build bare `dialog --autolaunch` opens a console prompt instead of a window, so pass a second flag such as `--fullscreen`.
+
 If you want control over the presentation, use `--firstrun --cimian --fullscreen` with your
 own title and message rather than `--autolaunch`.
 
@@ -36,9 +38,9 @@ All paths are resolved from the standard folders, not hardcoded drive letters.
 | Path | Role |
 |---|---|
 | `%ProgramData%\ManagedInstalls\reports\run.log` | Primary log. The client truncates it at the start of every run, so it only ever holds the current run — which is why it is the simplest thing to tail |
-| `%ProgramData%\ManagedInstalls\logs\<yyyy-MM-dd>\<HHmm>\run.log` | Fallback, newest first, used when the report log does not exist yet |
+| `%ProgramData%\ManagedInstalls\logs\<yyyy-MM-dd>\<HHmm>\run.log` | Fallback, newest first, looked for when the report log does not exist yet. Current Cimian builds do not write it, so only the report log is usable |
 | `%ProgramData%\ManagedInstalls\manifests\*.yaml` | Scanned for `managed_installs:` entries to seed the list |
-| `%ProgramFiles%\Cimian\managedsoftwareupdate.exe` | Started if no `managedsoftwareupdate` process is running |
+| `%ProgramFiles%\Cimian\managedsoftwareupdate.exe` | The monitor tries to start it if no `managedsoftwareupdate` process is running, but cannot currently do so |
 | `%ProgramData%\ManagedInstalls\.cimian.bootstrap` | Present for the life of a bootstrap run; a first-run signal |
 | `%ProgramData%\ManagedInstalls\icons\` | Cimian's icon cache, searched first when a list item's icon is given by basename |
 
@@ -49,10 +51,12 @@ fails, `dialog.exe` logs a warning, prints one to stdout, and carries on showing
 dialog — you get a window with no rows in it.
 
 1. **First-run gate.** Monitoring is only for initial device setup. It requires one of: a
-   `ntuser.dat` created within the last 10 minutes, `HKCU\SOFTWARE\Cimian\FirstRun` = `1`,
-   or the bootstrap flag file.
-2. **A log to tail.** The report log, else the newest session log.
-3. **A running client.** An existing `managedsoftwareupdate` process, or one it starts.
+   `ntuser.dat` created within the last 10 minutes, or the
+   bootstrap flag file.
+2. **A log to tail.** The report log. The session-log fallback finds nothing with current
+   Cimian builds.
+3. **A running client.** An existing `managedsoftwareupdate` process. The monitor cannot
+   currently start the client; it only attaches to one already running.
 4. **A list to show.** The union of `managed_installs:` names across every cached manifest,
    de-duplicated case-insensitively, one `pending` row each. With no manifests it falls
    back to a three-name placeholder list, which is a sign something is wrong rather than a
@@ -73,16 +77,19 @@ The monitor matches four case-insensitive regular expressions against each new l
 | `Installation complete: <name>` | `Installation complete: Chrome` | Row → `success`, "Installation complete" |
 | `Error installing: <name> - <message>` or `Failed installing: …` | `Error installing: Zoom - Access denied` | Row → `error`, with the message |
 
-This is the integration's weakest point. The monitor is matching on exact English phrasing.
-If the client's log wording changes, the tail keeps running and the list simply never moves
-off `pending`. Before blaming the dialog, tail the log yourself and check the wording:
+This is the integration's weakest point. The monitor is matching on exact English phrasing,
+and these patterns do not match the current Cimian log wording, so rows will not reach
+success or error. The client logs `Installing <name> v<version>...`, so the captured name
+includes the version, and it writes no `Download progress: <name> <n>%`,
+`Installation complete:` or `Error installing:` lines. To see what it does write, tail the
+log:
 
 ```powershell
 Get-Content "$env:ProgramData\ManagedInstalls\reports\run.log" -Tail 40 -Wait
 ```
 
 When every expected item has reported success the monitor sets progress to 100 with the
-caption "All installations complete!" and writes the first-run completion markers.
+caption "All installations complete!".
 
 ## The reliable alternative: drive it yourself
 
@@ -91,9 +98,8 @@ Because the log matching is fragile, the more dependable pattern in production i
 into the command file. You keep exact control of the row titles and statuses.
 
 ```powershell
-$commandFile = Join-Path $env:ProgramData "ManagedNotifications\work\cimian.txt"
+$commandFile = Join-Path $env:TEMP "cimian-$PID.txt"
 $msu = Join-Path $env:ProgramFiles "Cimian\managedsoftwareupdate.exe"
-New-Item -ItemType Directory -Path (Split-Path $commandFile) -Force | Out-Null
 Remove-Item $commandFile -Force -ErrorAction SilentlyContinue
 
 $proc = Start-Process dialog -PassThru -ArgumentList @(
@@ -140,24 +146,15 @@ signals. Any one of them makes the run "first-run":
 |---|---|
 | `%USERPROFILE%\ntuser.dat` creation time | Within 10 minutes |
 | Profile directory age | Under 15 minutes |
-| `HKCU\...\Explorer\FirstRun` = `1` | — |
-| A `RunOnce` value whose name contains `FirstLogin`, `Welcome` or `Setup` | — |
-| `HKLM\...\OOBE\OOBECompletedTime` | Within 1 hour |
-| An `oobe`, `msoobe` or `CloudExperienceHost` process running with a boot under 30 minutes ago | — |
-| `HKLM\SOFTWARE\Cimian\FirstRun` = `1`, or `InstallDate` within 2 hours | — |
-| `HKCU\SOFTWARE\Cimian\FirstRun` = `1` | — |
 | A running `cimian`, `managedsoftwareupdate` or `cimian_bootstrap` process started under an hour ago | — |
 | `%ProgramData%\ManagedInstalls\.cimian.bootstrap` exists | — |
 | An ESP marker path exists | — |
 
-The routine also records the device join state (workgroup, domain-joined, Entra-joined,
-workplace-joined), the current user SID and the last boot time. These are logged and
-returned but do not change what the dialog shows.
+The source also checks OOBE, `RunOnce` and Cimian registry values, but those checks are not
+compiled into the current build, and the device join state is always reported as `Unknown`.
 
-When a first-run dialog closes it writes `FirstRun` = `0` plus a completion timestamp to
-`HKCU\SOFTWARE\Cimian`, attempts the same in `HKLM` (silently skipped without admin
-rights), and writes `%ProgramData%\ManagedInstalls\first_run_completed` if that directory
-already exists.
+When a first-run dialog closes it writes `%ProgramData%\ManagedInstalls\first_run_completed`
+if that directory already exists. No registry markers are written in the current build.
 
 Because the signals are broad and time-based, a machine can look like first-run when it is
 not — for example any time `managedsoftwareupdate` happens to be running. Do not rely on
@@ -177,6 +174,8 @@ csharpDialogFirstRun = "C:\Program Files\csharpDialog\dialog.exe" --autolaunch
 An `HKLM\...\Run` entry works too — that key runs in the session of whoever signs in — but a
 SYSTEM-context service or task does not, because it lands in session 0 where nothing is
 visible. See [Troubleshooting](Troubleshooting#the-dialog-never-appears).
+
+**Caution:** in the current build the entry above opens a console prompt instead of a dialog, so make the command end in `--autolaunch --fullscreen`.
 
 ## Icons
 

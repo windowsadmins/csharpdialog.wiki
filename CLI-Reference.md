@@ -1,7 +1,7 @@
 # CLI Reference
 
 The executable is `dialog.exe`. Every option below is enumerated from the argument parser
-in `src/csharpDialog.Core/CommandLineParser.cs`; nothing here is inferred from the README.
+in `src/CsharpDialog.Core/CommandLineParser.cs`; nothing here is inferred from the README.
 
 ```powershell
 dialog [options]
@@ -15,15 +15,15 @@ The parser walks `args` left to right. Each token is lowercased before matching,
 | Behaviour | Consequence for scripts |
 |---|---|
 | Flags are matched case-insensitively | `--fullScreen` works |
-| A value-taking flag consumes the **next** token verbatim | Quote values containing spaces; the parser does not understand `--title=Hello` |
+| A value-taking flag consumes the **next** token verbatim | Quote values containing spaces; the parser does not understand `--title=Hello` (`--key=value` is the one exception) |
 | An unrecognised token is silently skipped | A typo, or a flag that only exists in older docs (`--progressbar`, `--debug`), produces no error and no effect |
 | A numeric flag whose next token does not parse as an integer does not consume it | `--progress` alone is valid and just turns the bar on |
 | Repeating `--button1` adds a second button entry | Pass each button flag once |
 | `--listitem` may be repeated | Items appear in the order given |
 | If no button flag is given, a default button `OK` (action `ok`) is added | The dialog always has one button |
 
-There is no `--` end-of-options separator, no response file, and no environment-variable
-form of any flag.
+There is no `--` end-of-options separator and no response file. The only environment-variable
+form of a flag is `DIALOG_AUTH_KEY`, which stands in for `--key`.
 
 ## Choosing a front end
 
@@ -47,8 +47,8 @@ Flags that would restyle a window it does not draw are listed as inert below.
 
 | Flag | Alias | Type | Default | Effect |
 |---|---|---|---|---|
-| `--title` | `-t` | string | empty | Window caption and the large header text |
-| `--message` | `-m` | string | empty | Body text under the header; wraps, honours `&#x0a;` newlines from the shell |
+| `--title` | `-t` | string | empty | Window caption and the large header text. If omitted, built-in device-setup placeholder text is shown, so always pass it |
+| `--message` | `-m` | string | empty | Body text under the header; wraps. Use a real newline for a line break, for example a PowerShell backtick-n inside double quotes. If omitted, built-in device-setup placeholder text is shown, so always pass it |
 | `--icon` | `-i` | path | empty | Parsed and stored. **Inert in `dialog.exe`** — the window's header graphic is a built-in vector and is never replaced. Applied only by the separate `csharpDialog.WPF.exe` host |
 | `--image` | | path | empty | Parsed and stored. **Inert in `dialog.exe`**, same reason as `--icon` |
 | `--video` | | path | empty | Parsed and stored. No playback exists anywhere in the codebase; the `csharpDialog.WPF.exe` host only un-hides an empty placeholder |
@@ -72,6 +72,14 @@ Flags that would restyle a window it does not draw are listed as inert below.
 
 `--quitkey` is the Windows analogue of swiftDialog's <kbd>Cmd</kbd>-based quit key; the
 modifier here is <kbd>Ctrl</kbd>.
+
+**Caution:** in the current build `--button1disabled`, `--quitkey` and `--hidedefaultkeyboardaction` only take effect on `--window` dialogs, not with `--fullscreen` or `--kiosk`.
+
+## Authorisation
+
+| Flag | Type | Default | Effect |
+|---|---|---|---|
+| `--key` | string, also `--key=value` | none | The authorisation key, needed only when policy sets one. The `DIALOG_AUTH_KEY` environment variable supplies it too and is preferred, because a command line is visible to other processes. See [Authorisation key](Configuration#authorisation-key) |
 
 ## Progress
 
@@ -117,7 +125,7 @@ Status rendering in the window:
 | `pending`, `progress` | Animated blue spinner |
 | `none` / anything else | Grey dot |
 
-The emoji glyphs (⏳ ✅ ❌ ⚠️ 🔵 🔄) defined in `StatusIconProvider` are used by the
+The emoji glyphs defined in `StatusIconProvider` are used by the
 console fallback and by `ToString()` diagnostics, not by the WPF window.
 
 ## Window mode and geometry
@@ -127,13 +135,16 @@ console fallback and by `ToString()` diagnostics, not by the WPF window.
 | `--window` | switch | off | Forces the WPF window and explicitly **overrides** `--fullscreen` and `--kiosk` if they were also passed |
 | `--fullscreen` | switch | off | Hosts the dialog centred inside a full-virtual-desktop overlay with a dimmed, DWM-blurred backdrop. Also sets topmost |
 | `--kiosk` | switch | off | Implies `--fullscreen`, and additionally cancels window-close attempts so the user cannot dismiss it. Requires a `quit` command (or a timeout) to exit |
-| `--width` | integer px | 750 | Sets window width and turns auto-sizing off |
-| `--height` | integer px | 1000 | Sets window height and turns auto-sizing off |
+| `--width` | integer px | 500 | Sets window width and turns auto-sizing off |
+| `--height` | integer px | 400 | Sets window height and turns auto-sizing off |
 | `--centeronscreen` | switch | on already | Parsed. The `dialog.exe` window is centred by its XAML regardless, so this flag changes nothing there |
 | `--topmost` | switch | off | Parsed. **Inert in `dialog.exe`** — the window's topmost state comes from its XAML (`False`) and is not overwritten. The fullscreen overlay is always topmost, so `--fullscreen` is the way to stay in front |
 
-The overlay caps the hosted dialog at 850 × 1200 logical pixels, so `--width`/`--height`
-beyond that are clipped in fullscreen and kiosk mode.
+The default size is the configuration model's 450 × 280, raised to the window's 500 × 400
+minimum. `--width`/`--height` have no effect with `--fullscreen` or `--kiosk`: only the
+window's content moves into the overlay, which caps it at 850 × 1200 logical pixels.
+
+**Caution:** in the current build `quit`, the button and `--timeout` do not close a `--kiosk` dialog, so end the `dialog` process to clear it.
 
 ## Styling
 
@@ -165,13 +176,15 @@ offset zero, so commands written before the dialog launches are still applied. S
 | Flag | Alias | Type | Effect |
 |---|---|---|---|
 | `--cimian` | `--cimianmonitor` | switch | Starts the Cimian log monitor alongside the dialog: tails the client's run log, seeds the list from cached manifests, and updates rows as installs start and finish |
-| `--firstrun` | | switch | First-run preset: topmost, progress bar on, list on. Marks first-run complete in the registry when the dialog closes |
+| `--firstrun` | | switch | First-run preset: topmost, progress bar on, list on. Writes the `first_run_completed` marker file when the dialog closes |
 | `--autolaunch` | | switch | Runs first-run detection first and **exits 0 doing nothing** if this is not a first-run scenario. Used as the whole argument list (`dialog --autolaunch`) it also applies a built-in title, message and kiosk preset |
 
 `--autolaunch` behaves differently depending on whether it is the only argument. Alone it
 takes a dedicated code path with its own hardcoded configuration; combined with other flags
 it only adds the first-run gate to whatever you configured. Details in
 [Cimian Integration](Cimian-Integration).
+
+**Caution:** in the current build bare `dialog --autolaunch` opens a console prompt instead of a window, so pass a second flag such as `--fullscreen`.
 
 ## Help
 
@@ -187,16 +200,18 @@ The exit code is derived from which dismissal path closed the window:
 |---|---|---|
 | The button was clicked and no `--button1` was given | `ok` | 0 |
 | The button was clicked and `--button1` was given | `button1` | 0 |
+| An unlocked window was closed with the title-bar X or <kbd>Alt</kbd>+<kbd>F4</kbd> | `ok` | 0 |
 | Command file `quit` closed the window | `ok` (unchanged) | 0 |
 | `--timeout` elapsed | `timeout` | 1 |
 | The quit key closed the window | `quit` | 1 |
 | Unhandled error | — | 1 |
+| Policy requires an authorisation key and it is missing or wrong | — (no window) | 30 |
 
-Only 0 and 1 are ever returned. **There is no exit code 2**: swiftDialog's convention of
+Exit codes are 0, 1 and 30 (key authorisation required). **There is no exit code 2**: swiftDialog's convention of
 2 for button2 and 4 for a timeout is not implemented, and no `--button2` is rendered to
-press. A script that needs to distinguish "user acknowledged" from "we ran out of time"
-can use 0 versus 1; a script that needs more than two outcomes has to build them out of
-several dialogs.
+press. Exit code 0 alone does not prove the button was pressed: pass `--button1` and check
+for `Result: button1` on stdout. A script that needs more than two outcomes has to build
+them out of several dialogs.
 
 `dialog.exe` also prints two lines to stdout before exiting, which scripts may parse:
 

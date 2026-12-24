@@ -35,15 +35,28 @@ distributing — see [Signing before distribution](#signing-before-distribution)
 msiexec /i csharpdialog-x64-<version>.msi /qn /norestart
 ```
 
-The MSI installs to `C:\Program Files\csharpDialog`, writes
-`HKLM\Software\csharpDialog` with `InstallPath` and `Version`, and appends the install
-directory to the **system** PATH. A shell that was already open will not see the new PATH;
+The MSI installs to `C:\Program Files\csharpDialog`, appends the install directory to the
+**system** PATH, adds a Start menu shortcut for Managed Notifications Dialog and locks down
+`%ProgramData%\ManagedNotifications`. A shell that was already open will not see the new PATH;
 open a new one.
+
+On `main` the MSI is built by cimipkg and writes no `HKLM\Software\csharpDialog` key. The
+latest release, v2026.10.13.0004, is still the WiX-built MSI, which writes that key with
+`InstallPath` and `Version`.
+
+### Upgrading from a WiX-built MSI
+
+WiX-built MSIs do not replace one another, and a cimipkg-built MSI does not replace them.
+Before installing the first cimipkg-built release, run `deploy/Remove-WixCsharpDialog.ps1`
+from the repository, elevated; `-WhatIf` lists what it would remove. Do not run it afterwards:
+removing a WiX install then deletes files, the PATH entry and the shortcut that the new package
+uses. Machines that receive csharpDialog through sbin-installer need nothing more.
 
 ### Cimian package
 
 The `.pkg` installs the same payload to `C:\Program Files\csharpDialog` and runs a
-postinstall script that adds that directory to the machine PATH if it is not already there.
+postinstall script that adds that directory to the machine PATH if it is not already there,
+creates the Start menu shortcut and sets the `ManagedNotifications` permissions.
 
 ### Zip
 
@@ -57,8 +70,9 @@ Expand-Archive -Path csharpdialog-x64.zip -DestinationPath "C:\Program Files\csh
 
 ## Build from source
 
-Prerequisites: the .NET 10 SDK (the projects target `net10.0-windows`) and, for MSI
-output, the WiX v6 CLI.
+Prerequisites: the .NET 10 SDK, the Windows SDK (`makepri.exe`, needed to package the admin
+app) and, for MSI output, `cimipkg.exe` in `tools\` or on PATH. Download it with
+`gh release download --repo windowsadmins/cimian-pkg --pattern cimipkg-win-x64.zip`.
 
 ```powershell
 git clone https://github.com/windowsadmins/csharpdialog.git
@@ -67,12 +81,11 @@ dotnet build CsharpDialog.sln -c Release
 ```
 
 The CLI project's assembly name is `dialog`, so the build output is
-`src\csharpDialog.CLI\bin\Release\net10.0-windows\dialog.exe`.
+`src\CsharpDialog.CLI\bin\Release\net10.0-windows\dialog.exe`.
 
 To produce the same artifacts the release workflow does:
 
 ```powershell
-dotnet tool install --global wix --version "6.*"
 .\build.ps1 -Build -Msi -Pkg
 ```
 
@@ -96,11 +109,24 @@ A window that closes itself after ten seconds and leaves `$LASTEXITCODE` at 1 (t
 code) is a healthy install. If you get a text menu on the console instead of a window, you
 left off `--window` — see [Choosing a front end](CLI-Reference#choosing-a-front-end).
 
-Check the install record and version:
+Check the version, or look for csharpDialog in Programs and Features:
 
 ```powershell
-Get-ItemProperty "HKLM:\Software\csharpDialog"
+(Get-Item "C:\Program Files\csharpDialog\dialog.exe").VersionInfo
 ```
+
+## Managed Notifications Dialog
+
+The packages also install `Managed Notifications Dialog.exe` beside `dialog.exe`, with a
+Start menu shortcut. It runs unelevated and has three tabs:
+
+| Tab | What it does |
+|---|---|
+| Prefs | Read-only: whether policy sets the authorisation key, the versions and the install, app and log paths |
+| Run | Shows a test dialog (Information, Progress or Alert) through `dialog.exe` and streams its output; takes the authorisation key when policy requires one |
+| Logs | Reads `csharpdialog.log` and its rotated generations, with a filter |
+
+It opens on Prefs; `--tab run` or `--tab logs` opens another tab.
 
 ## Signing before distribution
 
@@ -132,13 +158,14 @@ Or by product name:
 Get-Package -Name csharpDialog | Uninstall-Package
 ```
 
-The MSI removes the payload, its registry key and its PATH entry. It does **not** remove
+Uninstalling removes the payload, the Start menu shortcut and the PATH entry (the
+v2026.10.13.0004 WiX MSI also removes its registry key). It does **not** remove
 runtime state, which is safe to delete separately:
 
 | Path | Contents |
 |---|---|
 | `%ProgramData%\ManagedNotifications\logs\` | `csharpdialog.log` and up to five rotated generations |
 | `%ProgramData%\csharpDialog\IconCache\` | Downloaded icons, if the icon cache was ever used |
-| `HKCU\SOFTWARE\Cimian`, `HKLM\SOFTWARE\Cimian` | First-run completion markers, written only if `--firstrun`/`--autolaunch` was used. Shared with the Cimian client — do not delete these if Cimian is installed |
+| `%ProgramData%\ManagedInstalls\first_run_completed` | First-run completion marker, written only if `--firstrun`/`--autolaunch` was used |
 
 Zip installs are removed by deleting the directory.

@@ -135,11 +135,12 @@ the result into the dialog with `title:`, `message:`, `progress:` and `listitem:
 
 ## Worked example
 
-Writing the whole conversation with the dialog from PowerShell:
+Writing the whole conversation with the dialog from PowerShell. The command file goes under
+`%TEMP%` because standard users cannot write under `%ProgramData%\ManagedNotifications`; a
+script that keeps it there must run elevated.
 
 ```powershell
-$commandFile = "$env:ProgramData\ManagedNotifications\work\setup.txt"
-New-Item -ItemType Directory -Path (Split-Path $commandFile) -Force | Out-Null
+$commandFile = Join-Path $env:TEMP "setup-$PID.txt"
 Remove-Item $commandFile -Force -ErrorAction SilentlyContinue
 
 $dialog = Start-Process dialog -PassThru -ArgumentList @(
