@@ -145,9 +145,9 @@ Remove-Item $commandFile -Force -ErrorAction SilentlyContinue
 
 $dialog = Start-Process dialog -PassThru -ArgumentList @(
     "--window", "--progress",
-    "--title", "Preparing this computer",
-    "--message", "Leave this window open until it closes itself.",
-    "--commandfile", $commandFile
+    "--title", '"Preparing this computer"',
+    "--message", '"Leave this window open until it closes itself."',
+    "--commandfile", "`"$commandFile`""
 )
 
 Start-Sleep -Seconds 2

@@ -26,8 +26,6 @@ integration is brittle.
 - **Alongside other flags** it only adds the first-run gate, then overrides title, message,
   progress, list and topmost with the first-run preset and enables Cimian monitoring.
 
-**Caution:** in the current build bare `dialog --autolaunch` opens a console prompt instead of a window, so pass a second flag such as `--fullscreen`.
-
 If you want control over the presentation, use `--firstrun --cimian --fullscreen` with your
 own title and message rather than `--autolaunch`.
 
@@ -40,7 +38,7 @@ All paths are resolved from the standard folders, not hardcoded drive letters.
 | `%ProgramData%\ManagedInstalls\reports\run.log` | Primary log. The client truncates it at the start of every run, so it only ever holds the current run — which is why it is the simplest thing to tail |
 | `%ProgramData%\ManagedInstalls\logs\<yyyy-MM-dd>\<HHmm>\run.log` | Fallback, newest first, looked for when the report log does not exist yet. Current Cimian builds do not write it, so only the report log is usable |
 | `%ProgramData%\ManagedInstalls\manifests\*.yaml` | Scanned for `managed_installs:` entries to seed the list |
-| `%ProgramFiles%\Cimian\managedsoftwareupdate.exe` | The monitor tries to start it if no `managedsoftwareupdate` process is running, but cannot currently do so |
+| `%ProgramFiles%\Cimian\managedsoftwareupdate.exe` | The monitor starts it with `--auto` if no `managedsoftwareupdate` process is running |
 | `%ProgramData%\ManagedInstalls\.cimian.bootstrap` | Present for the life of a bootstrap run; a first-run signal |
 | `%ProgramData%\ManagedInstalls\icons\` | Cimian's icon cache, searched first when a list item's icon is given by basename |
 
@@ -55,8 +53,8 @@ dialog — you get a window with no rows in it.
    bootstrap flag file.
 2. **A log to tail.** The report log. The session-log fallback finds nothing with current
    Cimian builds.
-3. **A running client.** An existing `managedsoftwareupdate` process. The monitor cannot
-   currently start the client; it only attaches to one already running.
+3. **A running client.** An existing `managedsoftwareupdate` process, or one the monitor
+   starts with `--auto`.
 4. **A list to show.** The union of `managed_installs:` names across every cached manifest,
    de-duplicated case-insensitively, one `pending` row each. With no manifests it falls
    back to a three-name placeholder list, which is a sign something is wrong rather than a
@@ -104,10 +102,10 @@ Remove-Item $commandFile -Force -ErrorAction SilentlyContinue
 
 $proc = Start-Process dialog -PassThru -ArgumentList @(
     "--window", "--progress",
-    "--title",   "Installing required software",
-    "--message", "Your computer is being configured. Please keep this window open.",
-    "--button1", "Please wait", "--button1disabled", "--hidedefaultkeyboardaction",
-    "--commandfile", $commandFile
+    "--title",   '"Installing required software"',
+    "--message", '"Your computer is being configured. Please keep this window open."',
+    "--button1", '"Please wait"', "--button1disabled", "--hidedefaultkeyboardaction",
+    "--commandfile", "`"$commandFile`""
 )
 Start-Sleep -Seconds 2
 
@@ -174,8 +172,6 @@ csharpDialogFirstRun = "C:\Program Files\csharpDialog\dialog.exe" --autolaunch
 An `HKLM\...\Run` entry works too — that key runs in the session of whoever signs in — but a
 SYSTEM-context service or task does not, because it lands in session 0 where nothing is
 visible. See [Troubleshooting](Troubleshooting#the-dialog-never-appears).
-
-**Caution:** in the current build the entry above opens a console prompt instead of a dialog, so make the command end in `--autolaunch --fullscreen`.
 
 ## Icons
 

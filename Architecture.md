@@ -97,8 +97,10 @@ requested via `DWMWA_SYSTEMBACKDROP_TYPE`. The dialog window is then loaded, hid
 its **content tree is reparented** into a centred `Border` inside the overlay, capped at
 850 × 1200.
 
-Kiosk adds a `Closing` handler that cancels every close attempt, so the only exits are a
-`quit` command or a timeout.
+The overlay passes its own close requests, such as Alt+F4, to the dialog and sends its key
+presses to the same handler, so the close lock, `--quitkey` and `--hidedefaultkeyboardaction`
+work as they do in window mode. Kiosk refuses every close except the button, a `quit` command,
+the quit key and a timeout.
 
 There is no admin escape hotkey. Some older internal notes mention one; it does not exist
 in the code.
@@ -135,8 +137,8 @@ When `--cimian` is present a `CimianMonitor` runs alongside the dialog:
 1. Refuses to start unless first-run detection says this is a first-run scenario.
 2. Resolves a log to tail — `reports\run.log`, else the newest
    `logs\<date>\<time>\run.log`, which current Cimian builds do not write.
-3. Attaches to a running `managedsoftwareupdate`. It tries to start one if none is running,
-   but cannot currently do so.
+3. Attaches to a running `managedsoftwareupdate`, or starts one with `--auto` if none is
+   running.
 4. Scans every cached manifest for `managed_installs:` entries with a simple line scan (no
    YAML dependency) and adds one `pending` list row per unique name. With no manifests it
    falls back to a three-item placeholder list.

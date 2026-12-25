@@ -19,7 +19,9 @@ csharpdialog/
 │   ├── CsharpDialog.CLI/          dialog.exe — the shipped entry point
 │   ├── CsharpDialog.WPF/          The windows and WpfDialogService; also builds its own host exe
 │   └── CsharpDialog.App/          Managed Notifications Dialog (WinUI 3)
-├── tests/CsharpDialog.Core.Tests/ Unit tests
+├── tests/
+│   ├── CsharpDialog.Core.Tests/   Unit tests
+│   └── CsharpDialog.WPF.Tests/    Dialog window tests
 ├── resources/                     ADMX and ADML for the authorisation key policy
 ├── scripts/                       postinstall.ps1 and uninstall.ps1
 ├── deploy/                        Remove-WixCsharpDialog.ps1
@@ -72,7 +74,14 @@ Unit tests are in `tests/CsharpDialog.Core.Tests`, and CI runs them on every PR:
 dotnet test tests/CsharpDialog.Core.Tests
 ```
 
-They do not exercise the dialog windows, so verifying those is manual. The `examples/` directory is the closest thing to a test
+`tests/CsharpDialog.WPF.Tests` shows the real dialog windows inside the test process, so run
+it on a Windows desktop session. CI runs it too:
+
+```powershell
+dotnet test tests/CsharpDialog.WPF.Tests
+```
+
+The `examples/` directory is the closest thing to a test
 matrix, covering basic messages, progress, list items, buttons, sizing, the command file,
 fullscreen, kiosk, an install tracker and an onboarding flow. Note that several of those
 scripts pass `--progressbar`, which is not a real flag — it is silently ignored, so they
@@ -86,7 +95,7 @@ dialog --window --title "Smoke" --message "Window front end" --timeout 5
 
 ```powershell
 $f = "$env:TEMP\smoke.txt"; Remove-Item $f -ErrorAction SilentlyContinue
-Start-Process dialog -ArgumentList "--window","--progress","--commandfile",$f
+Start-Process dialog -ArgumentList "--window","--progress","--commandfile","`"$f`""
 Start-Sleep 3
 Add-Content $f "listitem: add, title: Item, status: wait" -Encoding UTF8
 Add-Content $f "listitem: update, title: Item, status: success" -Encoding UTF8

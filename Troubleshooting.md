@@ -137,27 +137,22 @@ path in the third field of `--listitem`.
 
 ### The user closed a window that was supposed to be locked
 
-**Cause.** The lock was not engaged: `--button1disabled` was not passed, a
-`button1: enable` command released it, or the dialog used `--fullscreen` or `--kiosk`, where
-the lock does not take effect.
+**Cause.** The lock was not engaged: `--button1disabled` was not passed, or a
+`button1: enable` command released it.
 
 **Fix.** Use `--window --button1disabled`, which refuses the title-bar X and Alt+F4, and add
 `--quitkey 0` for an operator escape.
-Use `--kiosk` when it must also be undismissable and cover the screen. Remember kiosk mode
-cancels *every* close, so the controlling script must always have a path that writes
+Use `--kiosk --button1disabled` when it must also cover the screen. Remember kiosk mode
+refuses ordinary window closes, so the controlling script must always have a path that writes
 `quit`, including its error path.
-
-**Caution:** in the current build `quit`, the button and `--timeout` do not close a `--kiosk` dialog, so end the `dialog` process to clear it.
-
-**Caution:** in the current build `--button1disabled`, `--quitkey` and `--hidedefaultkeyboardaction` only take effect on `--window` dialogs, not with `--fullscreen` or `--kiosk`.
 
 ### A kiosk dialog is stuck on screen
 
-**Cause.** The controlling script died before writing `quit`, and kiosk mode cancels close
-attempts.
+**Cause.** The controlling script died before writing `quit`, and kiosk mode refuses ordinary
+window closes.
 
-**Fix.** In the current build only ending the process clears a kiosk dialog. The `quit` command
-below is for other dialogs; use the path the script passed to `--commandfile`.
+**Fix.** Write `quit` to the command file, using the path the script passed to `--commandfile`,
+or end the process.
 
 ```powershell
 Add-Content "$env:TEMP\deploy.txt" "quit" -Encoding UTF8

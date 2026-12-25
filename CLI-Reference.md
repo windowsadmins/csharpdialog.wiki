@@ -73,8 +73,6 @@ Flags that would restyle a window it does not draw are listed as inert below.
 `--quitkey` is the Windows analogue of swiftDialog's <kbd>Cmd</kbd>-based quit key; the
 modifier here is <kbd>Ctrl</kbd>.
 
-**Caution:** in the current build `--button1disabled`, `--quitkey` and `--hidedefaultkeyboardaction` only take effect on `--window` dialogs, not with `--fullscreen` or `--kiosk`.
-
 ## Authorisation
 
 | Flag | Type | Default | Effect |
@@ -134,7 +132,7 @@ console fallback and by `ToString()` diagnostics, not by the WPF window.
 |---|---|---|---|
 | `--window` | switch | off | Forces the WPF window and explicitly **overrides** `--fullscreen` and `--kiosk` if they were also passed |
 | `--fullscreen` | switch | off | Hosts the dialog centred inside a full-virtual-desktop overlay with a dimmed, DWM-blurred backdrop. Also sets topmost |
-| `--kiosk` | switch | off | Implies `--fullscreen`, and additionally cancels window-close attempts so the user cannot dismiss it. Requires a `quit` command (or a timeout) to exit |
+| `--kiosk` | switch | off | Implies `--fullscreen`, and additionally refuses <kbd>Alt</kbd>+<kbd>F4</kbd> and other window closes. It closes through the button, a `quit` command, the quit key or a timeout |
 | `--width` | integer px | 500 | Sets window width and turns auto-sizing off |
 | `--height` | integer px | 400 | Sets window height and turns auto-sizing off |
 | `--centeronscreen` | switch | on already | Parsed. The `dialog.exe` window is centred by its XAML regardless, so this flag changes nothing there |
@@ -143,8 +141,6 @@ console fallback and by `ToString()` diagnostics, not by the WPF window.
 The default size is the configuration model's 450 × 280, raised to the window's 500 × 400
 minimum. `--width`/`--height` have no effect with `--fullscreen` or `--kiosk`: only the
 window's content moves into the overlay, which caps it at 850 × 1200 logical pixels.
-
-**Caution:** in the current build `quit`, the button and `--timeout` do not close a `--kiosk` dialog, so end the `dialog` process to clear it.
 
 ## Styling
 
@@ -183,8 +179,6 @@ offset zero, so commands written before the dialog launches are still applied. S
 takes a dedicated code path with its own hardcoded configuration; combined with other flags
 it only adds the first-run gate to whatever you configured. Details in
 [Cimian Integration](Cimian-Integration).
-
-**Caution:** in the current build bare `dialog --autolaunch` opens a console prompt instead of a window, so pass a second flag such as `--fullscreen`.
 
 ## Help
 

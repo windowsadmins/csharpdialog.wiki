@@ -45,9 +45,9 @@ Remove-Item $commandFile -Force -ErrorAction SilentlyContinue
 
 $proc = Start-Process dialog -PassThru -ArgumentList @(
     "--window", "--progress",
-    "--title",   "Applying configuration",
-    "--message", "This usually takes two to three minutes.",
-    "--commandfile", $commandFile
+    "--title",   '"Applying configuration"',
+    "--message", '"This usually takes two to three minutes."',
+    "--commandfile", "`"$commandFile`""
 )
 Start-Sleep -Seconds 2
 
@@ -84,9 +84,9 @@ $packages = "Google Chrome", "Zoom", "Adobe Acrobat Reader", "7-Zip"
 
 $proc = Start-Process dialog -PassThru -ArgumentList @(
     "--window", "--progress",
-    "--title",   "Installing applications",
-    "--message", "Leave this window open. It will close when everything is installed.",
-    "--commandfile", $commandFile
+    "--title",   '"Installing applications"',
+    "--message", '"Leave this window open. It will close when everything is installed."',
+    "--commandfile", "`"$commandFile`""
 )
 Start-Sleep -Seconds 2
 
@@ -136,13 +136,13 @@ Remove-Item $commandFile -Force -ErrorAction SilentlyContinue
 
 $proc = Start-Process dialog -PassThru -ArgumentList @(
     "--window", "--progress",
-    "--title",   "Setting up this computer",
-    "--message", "Please do not restart or sign out.",
-    "--button1", "Please wait",
+    "--title",   '"Setting up this computer"',
+    "--message", '"Please do not restart or sign out."',
+    "--button1", '"Please wait"',
     "--button1disabled",
     "--hidedefaultkeyboardaction",
     "--quitkey", "0",
-    "--commandfile", $commandFile
+    "--commandfile", "`"$commandFile`""
 )
 ```
 
@@ -158,13 +158,9 @@ Add-Content $commandFile "button1: enable" -Encoding UTF8
 `button1: enable` releases the close lock as well as re-enabling the button, so the user can
 now close the window normally and the process exits 0.
 
-Use `--kiosk` instead of `--window` when the dialog must also cover the desktop and cannot
-be closed at all — but note that in kiosk mode the only exits are a `quit` command and a
-timeout, so always give the script a failure path that sends `quit`.
-
-**Caution:** in the current build `quit`, the button and `--timeout` do not close a `--kiosk` dialog, so end the `dialog` process to clear it.
-
-**Caution:** in the current build `--button1disabled`, `--quitkey` and `--hidedefaultkeyboardaction` only take effect on `--window` dialogs, not with `--fullscreen` or `--kiosk`.
+Use `--kiosk` instead of `--window` when the dialog must also cover the desktop. With
+`--button1disabled` and no `--quitkey`, its only exits are a `quit` command and a timeout,
+so always give the script a failure path that sends `quit`.
 
 ## Fullscreen deployment screen
 
@@ -173,9 +169,9 @@ $commandFile = Join-Path $env:TEMP "deploy-$PID.txt"
 
 Start-Process dialog -ArgumentList @(
     "--fullscreen", "--progress",
-    "--title",   "Preparing your computer",
-    "--message", "This can take 30 minutes or more. Your computer will restart when it is ready.",
-    "--commandfile", $commandFile
+    "--title",   '"Preparing your computer"',
+    "--message", '"This can take 30 minutes or more. Your computer will restart when it is ready."',
+    "--commandfile", "`"$commandFile`""
 ) | Out-Null
 ```
 

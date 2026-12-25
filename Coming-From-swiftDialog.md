@@ -137,8 +137,6 @@ Add-Content "$env:TEMP\dialog.txt" "progresstext: Starting..." -Encoding UTF8
 `--hidedefaultkeyboardaction` swallows Esc, Enter and Alt+F4. In a `--window` dialog
 `--button1disabled` already refuses the title-bar X and Alt+F4.
 
-**Caution:** in the current build `--button1disabled`, `--quitkey` and `--hidedefaultkeyboardaction` only take effect on `--window` dialogs, not with `--fullscreen` or `--kiosk`.
-
 ## What to expect next
 
 The repository's roadmap lists markdown, form elements, sound, JSON configuration files and

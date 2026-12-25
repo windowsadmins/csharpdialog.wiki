@@ -54,9 +54,9 @@ A progress dialog driven from a script is the shape most callers want:
 $commandFile = "$env:TEMP\dialog-commands.txt"
 Remove-Item $commandFile -Force -ErrorAction SilentlyContinue
 $dialog = Start-Process dialog -PassThru -ArgumentList @(
-    "--window", "--title", "Installing software",
-    "--message", "This will take a few minutes.",
-    "--progress", "--commandfile", $commandFile
+    "--window", "--title", '"Installing software"',
+    "--message", '"This will take a few minutes."',
+    "--progress", "--commandfile", "`"$commandFile`""
 )
 Start-Sleep -Seconds 2
 Add-Content $commandFile "listitem: add, title: Chrome, status: wait, statustext: Queued" -Encoding UTF8

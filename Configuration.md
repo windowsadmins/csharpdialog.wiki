@@ -54,7 +54,7 @@ drive letters. They matter only when `--cimian`, `--firstrun` or `--autolaunch` 
 | `%ProgramData%\ManagedInstalls\manifests\*.yaml` | Scanned for `managed_installs:` lists to seed the dialog's list rows |
 | `%ProgramData%\ManagedInstalls\icons\` | Cimian's icon cache. Checked first when resolving an icon reference by basename |
 | `%ProgramData%\ManagedInstalls\.cimian.bootstrap` | Present for the life of a bootstrap run; one of the first-run indicators |
-| `%ProgramFiles%\Cimian\managedsoftwareupdate.exe` | The monitor tries to start it if no `managedsoftwareupdate` process is running, but it cannot currently do so and only attaches to one already running |
+| `%ProgramFiles%\Cimian\managedsoftwareupdate.exe` | The monitor starts it with `--auto` if no `managedsoftwareupdate` process is running |
 | `%USERPROFILE%\ntuser.dat` | Creation time is used as the profile-age first-run signal |
 | `%USERPROFILE%` | The folder's creation time is a second profile-age signal |
 | `C:\Windows\System32\ESP_in_progress`, `C:\ProgramData\Microsoft\Windows\AppRepository\ESP` | Enrollment Status Page markers, used as first-run signals |

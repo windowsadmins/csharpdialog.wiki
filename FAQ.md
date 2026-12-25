@@ -96,13 +96,9 @@ per-PID file under `%TEMP%`, or, for a script that runs elevated, a working dire
 Use `--window --button1disabled --quitkey 0`. The first flag opens a window, the second
 disables the button and refuses the title-bar X and Alt+F4 (Esc and Enter close nothing), and
 the third leaves an operator one deliberate <kbd>Ctrl</kbd>+<kbd>0</kbd> escape. Use `--kiosk` when it
-must also cover the screen with no escape at all — but then the only exits are a `quit`
-command and a timeout, so always give the script a `finally` that writes `quit`, and always
+must also cover the screen; with `--button1disabled` and no `--quitkey`, the only exits are a
+`quit` command and a timeout, so always give the script a `finally` that writes `quit`, and always
 pass a `--timeout` as a backstop.
-
-**Caution:** in the current build `quit`, the button and `--timeout` do not close a `--kiosk` dialog, so end the `dialog` process to clear it.
-
-**Caution:** in the current build `--button1disabled`, `--quitkey` and `--hidedefaultkeyboardaction` only take effect on `--window` dialogs, not with `--fullscreen` or `--kiosk`.
 
 ### Are the GitHub releases signed?
 
